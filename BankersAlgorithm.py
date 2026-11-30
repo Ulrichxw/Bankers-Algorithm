@@ -1,7 +1,7 @@
 def fmt(vec): 
     return "[" + ", ".join(str(x) for x in vec) + "]" #convert a vector to string for printing
 
-
+# Max - Allocation
 def CalculateNeed(Allocation, Max): 
     Need = []
     for i in range(len(Allocation)):
@@ -11,18 +11,16 @@ def CalculateNeed(Allocation, Max):
         Need.append(row)
     return Need
 
-
+#adding all the Allocation elements
 def TotalAllocated(Allocation):
-    """Column sums of the Allocation matrix."""
     total = [0] * len(Allocation[0]) #creates a list of zeros
     for i in range(len(Allocation)): 
         for j in range(len(Allocation[i])):
             total[j] += Allocation[i][j]
     return total
 
-
+#
 def AvailableResources(TotalInstances, Allocation):
-    """Available = TotalInstances - column sums of Allocation."""
     total_allocated = TotalAllocated(Allocation)
     available = []
     for i in range(len(TotalInstances)):

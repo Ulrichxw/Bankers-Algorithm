@@ -1,15 +1,9 @@
-"""gui.py - Tkinter interface for the Banker's Algorithm.
-
-This file only handles the interface: reading inputs, showing tables,
-and displaying results. All algorithm logic (Need, Available, safety
-check) lives in BankersAlgorithm.py and is imported below.
-"""
-
 import tkinter as tk
 from tkinter import ttk, messagebox
 
 from BankersAlgorithm import (
     CalculateNeed,
+    TotalAllocated,
     AvailableResources,
     isSafeState,
     fmt,
@@ -71,7 +65,7 @@ class App:
         self.output = tk.Text(result_frame, height=10)
         self.output.pack(fill="both", expand=True, padx=10, pady=5)
 
-    # ---------- input tables ----------
+
 
     def make_grid(self, title_row, label):
         """Create an n x m grid of entry boxes and return them."""
@@ -116,7 +110,7 @@ class App:
             self.container, text="Compute", command=self.compute
         ).grid(row=offset + self.n + 1, column=0, pady=10)
 
-    # ---------- reading inputs ----------
+
 
     def read_inputs(self):
         """Return (total, alloc, maxm) or None if the input is invalid."""
@@ -135,7 +129,7 @@ class App:
             return None
         return total, alloc, maxm
 
-    # ---------- compute and display ----------
+
 
     def compute(self):
         inputs = self.read_inputs()
@@ -145,12 +139,13 @@ class App:
 
         # All algorithm work happens in BankersAlgorithm.py
         need = CalculateNeed(alloc, maxm)
+        total_alloc = TotalAllocated(alloc)
         available = AvailableResources(total, alloc)
         log = []
         isSafeState(need, available, alloc, log)
 
         self.show_table(alloc, maxm, need)
-        self.show_output(total, available, need, log)
+        self.show_output(total, total_alloc, available, need, log)
 
     def show_table(self, alloc, maxm, need):
         for item in self.table.get_children():
@@ -162,10 +157,16 @@ class App:
                 values=(f"P{i}", fmt(alloc[i]), fmt(maxm[i]), fmt(need[i])),
             )
 
-    def show_output(self, total, available, need, log):
+    def show_output(self, total, total_alloc, available, need, log):
         self.output.delete("1.0", tk.END)
         self.output.insert(tk.END, f"Total = {fmt(total)}\n\n")
-        self.output.insert(tk.END, f"Available = {fmt(available)}\n\n")
+        self.output.insert(
+            tk.END, f"Total Allocated = {fmt(total_alloc)}\n\n"
+        )
+        self.output.insert(
+            tk.END,
+            f"Available = Total - Total Allocated = {fmt(available)}\n\n",
+        )
         self.output.insert(tk.END, "Need Matrix\n")
         for i, row in enumerate(need):
             self.output.insert(tk.END, f"P{i}: {fmt(row)}\n")

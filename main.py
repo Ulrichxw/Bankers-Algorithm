@@ -1,5 +1,6 @@
 from BankersAlgorithm import (
     CalculateNeed,
+    TotalAllocated,
     AvailableResources,
     isSafeState,
     checkRequest,
@@ -64,7 +65,7 @@ def validate(total, allocation, maximum, available):
 
 
 def main():
-    print("=== Banker's Algorithm ===")
+    print(" Banker's Algorithm ")
     n = read_int("Number of processes: ", minimum=1)
     m = read_int("Number of resource types: ", minimum=1)
     total = read_vector(f"Total vector ({m} values): ", m)
@@ -81,7 +82,8 @@ def main():
         return
 
     print("\n--- Initial State ---")
-    print_vector("Total", total)
+    print_vector("Total Resources", total)
+    print_vector("Total Allocated", TotalAllocated(allocation))
     print_matrix("Allocation", allocation)
     print_matrix("Max", maximum)
     print_matrix("Need", need)
