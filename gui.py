@@ -1,395 +1,178 @@
+"""gui.py - Tkinter interface for the Banker's Algorithm.
+
+This file only handles the interface: reading inputs, showing tables,
+and displaying results. All algorithm logic (Need, Available, safety
+check) lives in BankersAlgorithm.py and is imported below.
+"""
+
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-
-def fmt(v):
-    return "[" + ", ".join(map(str, v)) + "]"
-
-
-def calculate_need(alloc, maxm):
-    return [
-        [maxm[i][j] - alloc[i][j] for j in range(len(alloc[i]))]
-        for i in range(len(alloc))
-    ]
-
-
-def available_resources(total, alloc):
-    return [
-        total[j] - sum(row[j] for row in alloc)
-        for j in range(len(total))
-    ]
-
-
-def safe_state(need, available, alloc, log):
-
-    work = available[:]
-    finish = [False] * len(need)
-    seq = []
-
-    while len(seq) < len(need):
-
-        found = False
-
-        for i in range(len(need)):
-
-            if finish[i]:
-                continue
-
-            if all(
-                need[i][j] <= work[j]
-                for j in range(len(work))
-            ):
-
-                work = [
-                    work[j] + alloc[i][j]
-                    for j in range(len(work))
-                ]
-
-                finish[i] = True
-                seq.append(f"P{i}")
-
-                log.append(
-                    f"P{i} finished → Work = {fmt(work)}"
-                )
-
-                found = True
-
-        if not found:
-            log.append("Unsafe State")
-            return False
-
-    log.append(
-        "Safe Sequence: " +
-        " -> ".join(seq)
-    )
-
-    return True
+from BankersAlgorithm import (
+    CalculateNeed,
+    AvailableResources,
+    isSafeState,
+    fmt,
+)
 
 
 class App:
 
     def __init__(self, root):
-
         self.root = root
         self.root.title("Banker's Algorithm")
         self.root.geometry("900x700")
 
-        setup = ttk.LabelFrame(
-            root,
-            text="System Setup"
-        )
+        self.alloc_entries = []
+        self.max_entries = []
 
-        setup.pack(
-            fill="x",
-            padx=10,
-            pady=5
-        )
+        self.build_setup_frame()
+        self.build_input_container()
+        self.build_results_frame()
 
-        ttk.Label(
-            setup,
-            text="Processes"
-        ).grid(row=0, column=0)
+    # ---------- layout ----------
 
-        self.ent_n = ttk.Entry(
-            setup,
-            width=6
-        )
+    def build_setup_frame(self):
+        setup = ttk.LabelFrame(self.root, text="System Setup")
+        setup.pack(fill="x", padx=10, pady=5)
 
-        self.ent_n.grid(
-            row=0,
-            column=1
-        )
+        ttk.Label(setup, text="Processes").grid(row=0, column=0)
+        self.ent_n = ttk.Entry(setup, width=6)
+        self.ent_n.grid(row=0, column=1)
 
-        ttk.Label(
-            setup,
-            text="Resources"
-        ).grid(row=0, column=2)
-
-        self.ent_m = ttk.Entry(
-            setup,
-            width=6
-        )
-
-        self.ent_m.grid(
-            row=0,
-            column=3
-        )
+        ttk.Label(setup, text="Resources").grid(row=0, column=2)
+        self.ent_m = ttk.Entry(setup, width=6)
+        self.ent_m.grid(row=0, column=3)
 
         ttk.Button(
-            setup,
-            text="Create Tables",
-            command=self.create_tables
-        ).grid(
-            row=0,
-            column=4,
-            padx=10
-        )
+            setup, text="Create Tables", command=self.create_tables
+        ).grid(row=0, column=4, padx=10)
 
-        self.container = ttk.Frame(root)
-        self.container.pack(
-            fill="x",
-            padx=10,
-            pady=10
-        )
+    def build_input_container(self):
+        self.container = ttk.Frame(self.root)
+        self.container.pack(fill="x", padx=10, pady=10)
 
-        result_frame = ttk.LabelFrame(
-            root,
-            text="Results"
-        )
+    def build_results_frame(self):
+        result_frame = ttk.LabelFrame(self.root, text="Results")
+        result_frame.pack(fill="both", expand=True, padx=10, pady=10)
 
-        result_frame.pack(
-            fill="both",
-            expand=True,
-            padx=10,
-            pady=10
-        )
-
+        columns = ("Process", "Allocation", "Maximum", "Need")
         self.table = ttk.Treeview(
-            result_frame,
-            columns=("Process", "Allocation", "Maximum", "Need"),
-            show="headings",
-            height=8
+            result_frame, columns=columns, show="headings", height=8
         )
-
-        for col in ("Process", "Allocation", "Maximum", "Need"):
+        for col in columns:
             self.table.heading(col, text=col)
-
         self.table.column("Process", width=100, anchor="center")
         self.table.column("Allocation", width=180, anchor="center")
         self.table.column("Maximum", width=180, anchor="center")
         self.table.column("Need", width=180, anchor="center")
-
         self.table.pack(fill="x", padx=10, pady=10)
 
-        self.output = tk.Text(
-            result_frame,
-            height=10
-        )
+        self.output = tk.Text(result_frame, height=10)
+        self.output.pack(fill="both", expand=True, padx=10, pady=5)
 
-        self.output.pack(
-            fill="both",
-            expand=True,
-            padx=10,
-            pady=5
-        )
+    # ---------- input tables ----------
 
-        self.alloc_entries = []
-        self.max_entries = []
+    def make_grid(self, title_row, label):
+        """Create an n x m grid of entry boxes and return them."""
+        ttk.Label(self.container, text=label).grid(row=title_row, column=0)
+        entries = []
+        for i in range(self.n):
+            row = []
+            ttk.Label(self.container, text=f"P{i}").grid(
+                row=title_row + i + 1, column=0
+            )
+            for j in range(self.m):
+                e = ttk.Entry(self.container, width=5)
+                e.grid(row=title_row + i + 1, column=j + 1)
+                row.append(e)
+            entries.append(row)
+        return entries
 
     def create_tables(self):
-
         for w in self.container.winfo_children():
             w.destroy()
-
         self.alloc_entries.clear()
         self.max_entries.clear()
 
         try:
             self.n = int(self.ent_n.get())
             self.m = int(self.ent_m.get())
-        except:
-            messagebox.showerror(
-                "Error",
-                "Enter valid numbers"
-            )
+            if self.n < 1 or self.m < 1:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror("Error", "Enter valid numbers")
             return
 
-        ttk.Label(
-            self.container,
-            text="Total Resources"
-        ).grid(row=0, column=0)
+        ttk.Label(self.container, text="Total Resources").grid(row=0, column=0)
+        self.total_entry = ttk.Entry(self.container, width=25)
+        self.total_entry.grid(row=0, column=1, columnspan=self.m)
 
-        self.total_entry = ttk.Entry(
-            self.container,
-            width=25
-        )
-
-        self.total_entry.grid(
-            row=0,
-            column=1,
-            columnspan=self.m
-        )
-
-        ttk.Label(
-            self.container,
-            text="Allocation"
-        ).grid(row=1, column=0)
-
-        for i in range(self.n):
-
-            row = []
-
-            ttk.Label(
-                self.container,
-                text=f"P{i}"
-            ).grid(
-                row=i + 2,
-                column=0
-            )
-
-            for j in range(self.m):
-
-                e = ttk.Entry(
-                    self.container,
-                    width=5
-                )
-
-                e.grid(
-                    row=i + 2,
-                    column=j + 1
-                )
-
-                row.append(e)
-
-            self.alloc_entries.append(row)
-
-        offset = self.n + 3
-
-        ttk.Label(
-            self.container,
-            text="Max"
-        ).grid(
-            row=offset,
-            column=0
-        )
-
-        for i in range(self.n):
-
-            row = []
-
-            ttk.Label(
-                self.container,
-                text=f"P{i}"
-            ).grid(
-                row=offset + i + 1,
-                column=0
-            )
-
-            for j in range(self.m):
-
-                e = ttk.Entry(
-                    self.container,
-                    width=5
-                )
-
-                e.grid(
-                    row=offset + i + 1,
-                    column=j + 1
-                )
-
-                row.append(e)
-
-            self.max_entries.append(row)
+        self.alloc_entries = self.make_grid(1, "Allocation")
+        offset = self.n + 2
+        self.max_entries = self.make_grid(offset, "Max")
 
         ttk.Button(
-            self.container,
-            text="Compute",
-            command=self.compute
-        ).grid(
-            row=offset + self.n + 2,
-            column=0,
-            pady=10
-        )
+            self.container, text="Compute", command=self.compute
+        ).grid(row=offset + self.n + 1, column=0, pady=10)
+
+    # ---------- reading inputs ----------
+
+    def read_inputs(self):
+        """Return (total, alloc, maxm) or None if the input is invalid."""
+        try:
+            total = list(map(int, self.total_entry.get().split()))
+            alloc = [[int(e.get()) for e in row] for row in self.alloc_entries]
+            maxm = [[int(e.get()) for e in row] for row in self.max_entries]
+        except ValueError:
+            messagebox.showerror("Error", "Invalid Input")
+            return None
+
+        if len(total) != self.m:
+            messagebox.showerror(
+                "Error", f"Total Resources needs {self.m} values"
+            )
+            return None
+        return total, alloc, maxm
+
+    # ---------- compute and display ----------
 
     def compute(self):
-
-        try:
-
-            total = list(
-                map(
-                    int,
-                    self.total_entry.get().split()
-                )
-            )
-
-            alloc = [
-                [
-                    int(e.get())
-                    for e in row
-                ]
-                for row in self.alloc_entries
-            ]
-
-            maxm = [
-                [
-                    int(e.get())
-                    for e in row
-                ]
-                for row in self.max_entries
-            ]
-
-        except:
-            messagebox.showerror(
-                "Error",
-                "Invalid Input"
-            )
+        inputs = self.read_inputs()
+        if inputs is None:
             return
+        total, alloc, maxm = inputs
 
-        need = calculate_need(
-            alloc,
-            maxm
-        )
+        # All algorithm work happens in BankersAlgorithm.py
+        need = CalculateNeed(alloc, maxm)
+        available = AvailableResources(total, alloc)
+        log = []
+        isSafeState(need, available, alloc, log)
 
-        available = available_resources(
-            total,
-            alloc
-        )
+        self.show_table(alloc, maxm, need)
+        self.show_output(total, available, need, log)
+
+    def show_table(self, alloc, maxm, need):
         for item in self.table.get_children():
             self.table.delete(item)
-
         for i in range(self.n):
             self.table.insert(
                 "",
                 "end",
-                values=(
-                    f"P{i}",
-                    fmt(alloc[i]),
-                    fmt(maxm[i]),
-                    fmt(need[i])
-                )
-        )
-        log = []
-
-        safe_state(
-            need,
-            available,
-            alloc,
-            log
-        )
-
-        self.output.delete(
-            "1.0",
-            tk.END
-        )
-
-        self.output.insert(
-            tk.END,
-            f"Total = {fmt(total)}\n\n"
-        )
-
-        self.output.insert(
-            tk.END,
-            f"Available = {fmt(available)}\n\n"
-        )
-
-        self.output.insert(
-            tk.END,
-            "Need Matrix\n"
-        )
-
-        for i, row in enumerate(need):
-            self.output.insert(
-                tk.END,
-                f"P{i}: {row}\n"
+                values=(f"P{i}", fmt(alloc[i]), fmt(maxm[i]), fmt(need[i])),
             )
 
-        self.output.insert(
-            tk.END,
-            "\n\n" +
-            "\n".join(log)
-        )
+    def show_output(self, total, available, need, log):
+        self.output.delete("1.0", tk.END)
+        self.output.insert(tk.END, f"Total = {fmt(total)}\n\n")
+        self.output.insert(tk.END, f"Available = {fmt(available)}\n\n")
+        self.output.insert(tk.END, "Need Matrix\n")
+        for i, row in enumerate(need):
+            self.output.insert(tk.END, f"P{i}: {fmt(row)}\n")
+        self.output.insert(tk.END, "\n" + "\n".join(log))
 
 
-root = tk.Tk()
-App(root)
-root.mainloop()
+if __name__ == "__main__":
+    root = tk.Tk()
+    App(root)
+    root.mainloop()
