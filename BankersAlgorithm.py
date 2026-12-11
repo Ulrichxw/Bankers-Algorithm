@@ -73,4 +73,5 @@ def isSafeState(Need, Available, Allocation, log=None):
         return True, safe_sequence
     log.append("UNSAFE STATE")
     return False, safe_sequence
-
+#End of Banker's Algorithm implementation 
+#No Request needed for this Project as per sir. Joseph
