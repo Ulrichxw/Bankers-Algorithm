@@ -86,7 +86,6 @@ def main():
     print_vector("Total Allocated", TotalAllocated(allocation))
     print_matrix("Allocation", allocation)
     print_matrix("Max", maximum)
-    print_matrix("Need", need)
     print_vector("\nAvailable", available)
 
     print("\n--- Safety Algorithm ---")

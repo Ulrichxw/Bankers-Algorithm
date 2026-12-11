@@ -19,7 +19,7 @@ def TotalAllocated(Allocation):
             total[j] += Allocation[i][j]
     return total
 
-#
+#Available = Total - TotalAllocated
 def AvailableResources(TotalInstances, Allocation):
     total_allocated = TotalAllocated(Allocation)
     available = []
@@ -27,7 +27,7 @@ def AvailableResources(TotalInstances, Allocation):
         available.append(TotalInstances[i] - total_allocated[i])
     return available
 
-
+#Determines if the system is in a safe state and returns a boolean value and the safe sequence if it exists.
 def isSafeState(Need, Available, Allocation, log=None):
     if log is None:
         log = []
@@ -39,16 +39,16 @@ def isSafeState(Need, Available, Allocation, log=None):
 
     log.append(f"Work = Available = {fmt(work)}")
     log.append(f"Finish = {fmt(finish)}")
-
+    
     progress = True
-    while len(safe_sequence) < n and progress:
+    while len(safe_sequence) < n and progress: #Checks if all processes are finished or if there is no progress in the last iteration
         progress = False
         for i in range(n):
             if finish[i]:
                 continue
             fits = all(Need[i][j] <= work[j] for j in range(m))
-            if fits:
-                log.append(f"Check P{i}: Need {fmt(Need[i])} <= Work {fmt(work)}? YES")
+            if fits: #condition to check if the need of the process is less than or equal to the available resources
+                log.append(f"Check P{i}: Need {fmt(Need[i])} <= Work {fmt(work)}") #this means that the process can be completed with the available resources
                 old_work = work.copy()
                 for j in range(m):
                     work[j] += Allocation[i][j]
@@ -61,12 +61,12 @@ def isSafeState(Need, Available, Allocation, log=None):
                 )
                 log.append(f"  Finish = {fmt(finish)}")
             else:
-                j = next(j for j in range(m) if Need[i][j] > work[j])
+                j = next(j for j in range(m) if Need[i][j] > work[j]) #this means that the process cannot be completed with the available resources, so we find the first resource that is insufficient
                 log.append(
-                    f"Check P{i}: Need {fmt(Need[i])} <= Work {fmt(work)}? NO "
-                    f"(R{j}: {Need[i][j]} > {work[j]})"
-                )
+                    f"Check P{i}: Need {fmt(Need[i])} <= Work {fmt(work)}"
 
+                )
+    #checks if all processes are finished and if so, it returns True and the safe sequence. If not, it returns False and the safe sequence.
     log.append(f"Final Finish = {fmt(finish)}")
     if len(safe_sequence) == n:
         log.append("Safe sequence: " + " -> ".join(f"P{i}" for i in safe_sequence))
@@ -74,61 +74,3 @@ def isSafeState(Need, Available, Allocation, log=None):
     log.append("UNSAFE STATE")
     return False, safe_sequence
 
-
-def checkRequest(process, request, Need, Available, Allocation, log=None):
-    """Resource-request check. Returns "GRANT", "WAIT", or "REJECTED".
-
-    "REJECTED" is used only when Request > Need (process exceeded its
-    maximum claim). The guideline lists only GRANT/WAIT. [uncertain]
-    whether the instructor wants a different label for that case.
-    """
-    if log is None:
-        log = []
-    m = len(Available)
-    p = process
-    log.append(f"Request by P{p}: {fmt(request)}")
-
-    # Step 1: Request <= Need
-    ok_need = all(request[j] <= Need[p][j] for j in range(m))
-    log.append(
-        f"Step 1: Request {fmt(request)} <= Need[P{p}] {fmt(Need[p])}? "
-        f"{'YES' if ok_need else 'NO'}"
-    )
-    if not ok_need:
-        log.append("Request exceeds the process's maximum claim.")
-        log.append("Decision: REJECTED")
-        return "REJECTED"
-
-    # Step 2: Request <= Available
-    ok_avail = all(request[j] <= Available[j] for j in range(m))
-    log.append(
-        f"Step 2: Request {fmt(request)} <= Available {fmt(Available)}? "
-        f"{'YES' if ok_avail else 'NO'}"
-    )
-    if not ok_avail:
-        log.append("Resources not available now.")
-        log.append("Decision: WAIT")
-        return "WAIT"
-
-    # Step 3: tentative state (work on copies; original state is untouched)
-    new_available = [Available[j] - request[j] for j in range(m)]
-    new_allocation = [row[:] for row in Allocation]
-    new_need = [row[:] for row in Need]
-    for j in range(m):
-        new_allocation[p][j] += request[j]
-        new_need[p][j] -= request[j]
-    log.append("Step 3: Tentative state")
-    log.append(f"  Available     = {fmt(new_available)}")
-    log.append(f"  Allocation[P{p}] = {fmt(new_allocation[p])}")
-    log.append(f"  Need[P{p}]       = {fmt(new_need[p])}")
-
-    # Step 4: safety check on the tentative state
-    log.append("Step 4: Safety check on tentative state")
-    safe, _ = isSafeState(new_need, new_available, new_allocation, log)
-
-    if safe:
-        log.append("Decision: GRANT")
-        return "GRANT"
-    log.append("Tentative state is unsafe; request rolled back.")
-    log.append("Decision: WAIT")
-    return "WAIT"

@@ -24,8 +24,6 @@ class App:
         self.build_input_container()
         self.build_results_frame()
 
-    # ---------- layout ----------
-
     def build_setup_frame(self):
         setup = ttk.LabelFrame(self.root, text="System Setup")
         setup.pack(fill="x", padx=10, pady=5)
@@ -137,15 +135,35 @@ class App:
             return
         total, alloc, maxm = inputs
 
-        # All algorithm work happens in BankersAlgorithm.py
-        need = CalculateNeed(alloc, maxm)
+        #Validations that is included here is to show the pop up messages.
+        #For checking if any allocation exceeds the maximum.
+        for i in range(len(alloc)):
+            for j in range(len(alloc[i])):
+                if alloc[i][j] > maxm[i][j]:
+                    messagebox.showerror(
+                        "Input Error",
+                        f"Allocation[P{i}][R{j}] exceeds Max[P{i}][R{j}]"
+                    )
+                    return
+        # For checking if the sum of allocation exceeds total resources
         total_alloc = TotalAllocated(alloc)
-        available = AvailableResources(total, alloc)
-        log = []
-        isSafeState(need, available, alloc, log)
+        for j in range(len(total)):
+            if total_alloc[j] > total[j]:
+                messagebox.showerror(
+                    "Input Error",
+                    "Allocation column sums exceed Total Resources."
+                )
+                return
+        
+        # From BankersAlgorithm.py, we calculate the need, total allocated and available resources.
+        need = CalculateNeed(alloc, maxm) #Need matrix
+        total_alloc = TotalAllocated(alloc) #Total allocated resources
+        available = AvailableResources(total, alloc) #Available resources
+        log = [] #Log for storing algorithm steps
+        isSafeState(need, available, alloc, log) #Determines if it is in a safe state and logs the steps of the algorithm
 
         self.show_table(alloc, maxm, need)
-        self.show_output(total, total_alloc, available, need, log)
+        self.show_output(total, total_alloc, available, log)
 
     def show_table(self, alloc, maxm, need):
         for item in self.table.get_children():
@@ -157,7 +175,7 @@ class App:
                 values=(f"P{i}", fmt(alloc[i]), fmt(maxm[i]), fmt(need[i])),
             )
 
-    def show_output(self, total, total_alloc, available, need, log):
+    def show_output(self, total, total_alloc, available, log):
         self.output.delete("1.0", tk.END)
         self.output.insert(tk.END, f"Total = {fmt(total)}\n\n")
         self.output.insert(
@@ -167,9 +185,6 @@ class App:
             tk.END,
             f"Available = Total - Total Allocated = {fmt(available)}\n\n",
         )
-        self.output.insert(tk.END, "Need Matrix\n")
-        for i, row in enumerate(need):
-            self.output.insert(tk.END, f"P{i}: {fmt(row)}\n")
         self.output.insert(tk.END, "\n" + "\n".join(log))
 
 
