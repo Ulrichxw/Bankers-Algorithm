@@ -94,7 +94,6 @@ In this project, Python is used to implement the Banker's Safety Algorithm. It d
 - De Leon, Marriel N.
 - Fernandez, John Ulrich P.
 - Villanueva, Aldrich Miguel D.
-- Yamson, Christian S.
 
 ---
 
